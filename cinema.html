@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Front Row, version 133 -->
+<!-- Front Row, version 134 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1140,6 +1140,30 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
 :root .ticket.mt .stub .end{display:flex;flex-direction:column;align-items:center;gap:0;font:800 32px/1 var(--font-display);letter-spacing:.02em;color:var(--muted);text-transform:none}
 :root .ticket.mt .stub .end i{font:500 18px/1 var(--font-body);font-style:normal}
 </style>
+<style id="skin-st21">
+#cdlg .crow{padding:10px 12px!important;border-radius:16px!important;margin-bottom:8px}
+#cdlg .c1{grid-template-columns:42px minmax(0,1fr) 30px;gap:10px}
+#cdlg .c1 .mk{width:42px;height:42px;font-size:22px;border-radius:11px}
+#cdlg .c1 .cname{height:40px!important;font-size:17px;padding:0 12px!important}
+#cdlg .c1 .ccolor{width:30px!important;height:30px!important}
+#cdlg .c2{margin-top:8px;gap:6px}
+#cdlg .c2 .hint{font-size:10px;margin-bottom:0}
+#cdlg .c2 .lnk{min-height:34px;padding:0 12px;font-size:13px}
+#cdlg .cfg{margin-top:10px;padding:10px;border-radius:14px;background:var(--surface-2);display:flex;flex-direction:column;gap:10px}
+#cdlg .cfg[hidden]{display:none}
+#cdlg .cfgrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#cdlg .cfgrow.col{flex-direction:column;align-items:stretch;gap:6px}
+#cdlg .cfg .lbl{font:500 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#cdlg .cfg .seg{display:flex;gap:6px}
+#cdlg .cfg .chip{min-height:34px;padding:0 14px;background:var(--surface)!important;font-size:13px}
+#cdlg .cfg .chip[aria-pressed="true"]{background:var(--accent)!important;color:var(--on-accent)}
+#cdlg .cfg input{height:40px!important;background:var(--surface)!important;border-radius:10px!important;padding:0 12px!important;font-size:15px}
+#cdlg .cnew{padding:12px;padding-top:30px;gap:8px}
+#cdlg .cnew::before{left:12px;top:12px}
+#cdlg .cnew input[type="text"]{height:42px!important}
+#cdlg .cnew input[type="color"]{width:42px!important;height:42px!important}
+#cdlg .cnew .btn{min-height:42px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -1341,7 +1365,7 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
       </div>
       <p class="hint" id="sy-msg"></p>
     </div>
-    <p class="verline" id="set-ver">Version 133</p>
+    <p class="verline" id="set-ver">Version 134</p>
   </div>
 </dialog>
 
@@ -1554,20 +1578,32 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
   function seatShow(t, short) {
     t = String(t || ''); if (!/(Row|Seat|Room)\s/i.test(t)) return t;
     var g = function (w) { var m = new RegExp(w + '\\s*([^·]*)', 'i').exec(t); return m ? m[1].trim() : ''; }, row = g('Row'), seat = g('Seat'), room = g('Room');
-    if (short) return [seat || row ? '\uD83D\uDCBA' + row + seat : '', room ? 'R.' + room : ''].filter(Boolean).join(' \u00b7 ');
-    return [seat ? 'Seat ' + row + seat : (row ? 'Row ' + row : ''), room ? 'Room ' + room : ''].filter(Boolean).join(' \u00b7 ');
+    var sl = /^\d+$/.test(row) && seat ? '/' : '';
+    if (short) return [seat || row ? '\uD83D\uDCBA' + row + sl + seat : '', room ? (/^\d+$/.test(room) ? 'R.' + room : room) : ''].filter(Boolean).join(' \u00b7 ');
+    return [seat ? 'Seat ' + row + sl + seat : (row ? 'Row ' + row : ''), room ? 'Room ' + room : ''].filter(Boolean).join(' \u00b7 ');
   }
   function drawEnd() {}
   /* ---------- row / seat / room wheels ---------- */
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), NUMS = [], ROOMS = [];
   for (var pi = 1; pi <= 60; pi++) NUMS.push(String(pi));
   for (var pj = 1; pj <= 20; pj++) ROOMS.push(String(pj));
+  var ROWNUMS = []; for (var pk2 = 1; pk2 <= 40; pk2++) ROWNUMS.push(String(pk2));
+  /* per-cinema seating: rows as letters or numbers, custom room names. Zorza and Helios have presets. */
+  function cinemaCfg(c) {
+    var n = (c && c.name) || '';
+    return {
+      rowsNum: c && c.rowsNum !== undefined ? !!c.rowsNum : /zorza|helios/i.test(n),
+      rooms: c && Array.isArray(c.roomNames) ? c.roomNames : (/zorza/i.test(n) ? ['Widowiskowa', 'Czerwona', 'Niebieska'] : [])
+    };
+  }
+  function curCfg() { return cinemaCfg(cinemaOf($('f-cinema').value)); }
   var pkCur = null, pkKind = '', pkOutT = 0, pkTouched = false, pkWh = [];
   function setSeat(row, num) {
-    $('f-row').value = row || ''; var b = $('f-seat'), t = (row || '') + (num || '');
-    b.value = num || ''; b.textContent = t || 'A1'; b.classList.toggle('empty', !t);
+    var cf = curCfg();
+    $('f-row').value = row || ''; var b = $('f-seat'), t = row && num && /^\d+$/.test(row) ? row + '/' + num : (row || '') + (num || '');
+    b.value = num || ''; b.textContent = t || (cf.rowsNum ? '1/1' : 'A1'); b.classList.toggle('empty', !t);
   }
-  function setRoom(v) { var b = $('f-room'); b.value = v || ''; b.textContent = v || '1'; b.classList.toggle('empty', !v); }
+  function setRoom(v) { var b = $('f-room'), cf = curCfg(); b.value = v || ''; b.textContent = v || cf.rooms[0] || '1'; b.classList.toggle('empty', !v); }
   function makeWheel(el) {
     var w = { el: el, tr: el.querySelector('.pk-track'), n: 0, pos: 0, raf: 0 };
     w.clamp = function (v) { return Math.max(0, Math.min(w.n - 1, v)); };
@@ -1623,8 +1659,9 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
   pkWh = [makeWheel($('pk-w1')), makeWheel($('pk-w2'))];
   function pkCommit() {
     if (!pkCur || !pkTouched) return;
-    if (pkKind === 'seat') setSeat(LETTERS[Math.round(pkWh[0].pos)], NUMS[Math.round(pkWh[1].pos)]);
-    else if (pkKind === 'room') setRoom(ROOMS[Math.round(pkWh[0].pos)]);
+    var cf = curCfg(), RA = cf.rowsNum ? ROWNUMS : LETTERS, OA = cf.rooms.length ? cf.rooms : ROOMS;
+    if (pkKind === 'seat') setSeat(RA[Math.round(pkWh[0].pos)], NUMS[Math.round(pkWh[1].pos)]);
+    else if (pkKind === 'room') setRoom(OA[Math.round(pkWh[0].pos)]);
   }
   function pkClose(now) {
     var b = $('pk'); if (!b) return;
@@ -1666,14 +1703,14 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
     if (who) { try { document.activeElement.blur(); } catch (e) { /* ignore */ } }
     anchor.appendChild(box);
     $('pk-wheels').hidden = who; $('pk-people').hidden = !who;
-    box.style.width = who ? '100%' : kind === 'room' ? '170px' : '250px';
+    box.style.width = who ? '100%' : kind === 'room' ? (curCfg().rooms.length ? '220px' : '170px') : '250px';
     if (who) {
       pkFillPeople(); whoInit().then(function () { if (pkCur === 'f-whop') { var sc = $('pk-people').scrollTop; pkFillPeople(); $('pk-people').scrollTop = sc; } });
     } else if (kind === 'seat') {
       $('pk-w2').hidden = false;
-      pkWh[0].set(LETTERS, Math.max(0, LETTERS.indexOf($('f-row').value))); pkWh[1].set(NUMS, Math.max(0, NUMS.indexOf($('f-seat').value)));
+      var cf = curCfg(), RA = cf.rowsNum ? ROWNUMS : LETTERS; pkWh[0].set(RA, Math.max(0, RA.indexOf($('f-row').value))); pkWh[1].set(NUMS, Math.max(0, NUMS.indexOf($('f-seat').value)));
     } else {
-      $('pk-w2').hidden = true; pkWh[0].set(ROOMS, Math.max(0, ROOMS.indexOf($('f-room').value)));
+      $('pk-w2').hidden = true; var OA = curCfg().rooms.length ? curCfg().rooms : ROOMS; pkWh[0].set(OA, Math.max(0, OA.indexOf($('f-room').value)));
     }
     box.hidden = false;
     var R = anchor.getBoundingClientRect(), B = btn.getBoundingClientRect(), bw = box.offsetWidth;
@@ -2220,6 +2257,7 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
   }
 
   /* ---------- cinemas ---------- */
+  var cfgOpen = {};
   function renderCinemas() {
     var list = S.cinemas.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     $('clist').innerHTML = list.length ? list.map(function (c) {
@@ -2229,9 +2267,17 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
         '<input type="text" class="cname" value="' + esc(c.name) + '" maxlength="60" aria-label="Cinema name">' +
         '<input type="color" class="ccolor" value="' + safeColor(c.color) + '" aria-label="Colour"></div>' +
         '<div class="c2"><span class="hint">' + n + ' screening' + (n === 1 ? '' : 's') + '</span><span class="sp"></span>' +
+        '<button type="button" class="lnk" data-cact="seat">Seating</button>' +
         '<button type="button" class="lnk" data-cact="logo">' + (has ? 'Change logo' : 'Upload logo') + '</button>' +
         (has ? '<button type="button" class="lnk" data-cact="nologo">Clear logo</button>' : '') +
-        '<button type="button" class="lnk bad" data-cact="del">Delete</button></div></div>';
+        '<button type="button" class="lnk bad" data-cact="del">Delete</button></div>' +
+        (function () {
+          var cf = cinemaCfg(c);
+          return '<div class="cfg"' + (cfgOpen[c.id] ? '' : ' hidden') + '><div class="cfgrow"><span class="lbl">Rows</span><span class="seg">' +
+            '<button type="button" class="chip" data-rowsnum="0" aria-pressed="' + (!cf.rowsNum) + '">Letters</button>' +
+            '<button type="button" class="chip" data-rowsnum="1" aria-pressed="' + cf.rowsNum + '">Numbers</button></span></div>' +
+            '<div class="cfgrow col"><span class="lbl">Room names</span><input type="text" class="crooms" value="' + esc(cf.rooms.join(', ')) + '" placeholder="Empty means numbers 1, 2, 3" maxlength="200" autocapitalize="words" aria-label="Room names, separated by commas"></div></div>';
+        })() + '</div>';
     }).join('') : '<p class="empty" style="margin-top:0">No cinemas yet. Add the first one below.</p>';
   }
   async function patchCinema(id, patch, drop) {
@@ -2275,6 +2321,7 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
   })();
   function syncGrp() { var many = splitWho($('f-who').value).length > 1; $('f-grp').hidden = !many; $('f-who').parentNode.classList.toggle('many', many); }
   $('f-who').addEventListener('input', syncGrp);
+  $('f-cinema').addEventListener('change', function () { setSeat($('f-row').value, $('f-seat').value); setRoom($('f-room').value); });
   $('f-grp').addEventListener('click', function () { this.setAttribute('aria-checked', String(this.getAttribute('aria-checked') !== 'true')); });
   function splitWho(s) {
     return String(s || '').split(/\s*(?:,|&|\+|;|\/|\boraz\b|\band\b|\bi\b)\s*/i).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -2790,14 +2837,20 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
       var v = e.target.value.trim();
       if (!v) { var c = cinemaOf(id); e.target.value = c ? c.name : ''; return; }
       patchCinema(id, { name: v }).catch(function (err) { toast(errMsg(err)); });
+    } else if (e.target.classList.contains('crooms')) {
+      var names = e.target.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 20);
+      patchCinema(id, { roomNames: names }).catch(function (err) { toast(errMsg(err)); });
     } else if (e.target.classList.contains('ccolor')) {
       patchCinema(id, { color: e.target.value }).catch(function (err) { toast(errMsg(err)); });
     }
   });
   $('clist').addEventListener('click', function (e) {
+    var rn = e.target.closest('[data-rowsnum]');
+    if (rn) { patchCinema(rn.closest('.crow').dataset.id, { rowsNum: rn.dataset.rowsnum === '1' }).catch(function (err) { toast(errMsg(err)); }); return; }
     var b = e.target.closest('[data-cact]'); if (!b) return;
     var id = b.closest('.crow').dataset.id, act = b.dataset.cact;
-    if (act === 'logo') { logoTarget = id; $('logo-file').value = ''; $('logo-file').click(); }
+    if (act === 'seat') { var pn = b.closest('.crow').querySelector('.cfg'); pn.hidden = !pn.hidden; cfgOpen[id] = !pn.hidden; }
+    else if (act === 'logo') { logoTarget = id; $('logo-file').value = ''; $('logo-file').click(); }
     else if (act === 'nologo') {
       var c = cinemaOf(id);
       patchCinema(id, {}, ['logoId', 'logoData']).then(function () { if (c && c.logoId) dropAsset(c.logoId); })
@@ -3247,7 +3300,7 @@ html.rotlock { box-sizing: border-box; position: fixed; left: 0; top: 0; width: 
   /* ---------- sync through a private GitHub gist ---------- */
   var SY = { busy: false, again: false, timer: null, err: '' }, SYF = 'frontrow-sync.json';
   var syTok = function () { return (lsGet('frontrow:syncToken') || '').trim(); };
-  var APP_VERSION = 133;
+  var APP_VERSION = 134;
   function syMsg(t) { var el = $('sy-msg'); if (el) el.textContent = t || ''; }
   function syncUi() {
     $('sy-token').value = syTok();
